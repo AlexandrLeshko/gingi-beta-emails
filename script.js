@@ -5,14 +5,26 @@ const submitButton = document.querySelector('.form__submit');
 const errorPlaceholder = document.querySelector('.form__email-error');
 let agreedAtTimestamp = null;
 
-checkbox.addEventListener('change', () => {
-  checkbox.checked ? agreedAtTimestamp = new Date().toISOString() : agreedAtTimestamp = null;
+const resetButtonState = () => {
+  submitButton.textContent = 'Join the Beta!';
   submitButton.disabled = !checkbox.checked;
+};
+
+checkbox.addEventListener('change', () => {
+  if (checkbox.checked) {
+    agreedAtTimestamp = new Date().toISOString();
+    submitButton.disabled = false;
+  } else {
+    agreedAtTimestamp = null;
+    submitButton.disabled = true;
+  }
 });
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const email = emailInput.value;
+
+  errorPlaceholder.textContent = '';
 
   if (!email || !agreedAtTimestamp) {
     errorPlaceholder.textContent = 'Please provide your email and agree to the terms and conditions.';
@@ -32,22 +44,30 @@ form.addEventListener('submit', async (event) => {
       }),
     });
 
-    if (response.status === 201) {
+    if (response.ok) {
       window.location.href = '/thank_you.html';
-    } else {
-      const errorData = await response.json();
-      errorPlaceholder.textContent = `Error: ${errorData.message}`
+      return;
     }
 
+    const errorData = await response.json();
+
     if (response.status === 409) {
-      errorPlaceholder.textContent = 'User with this email already exists.';
+      errorPlaceholder.textContent = 'A user with this email has already registered.';
+    } else if (response.status === 429) {
+      errorPlaceholder.textContent = 'Too many requests. Please try again in 10 minutes.';
+    } else if (errorData && errorData.message) {
+      const message = Array.isArray(errorData.message) ? errorData.message.join(' ') : errorData.message;
+      errorPlaceholder.textContent = message;
+    } else {
+      errorPlaceholder.textContent = 'An unexpected error occurred. Please try again.';
     }
+
   } catch (error) {
     console.error('Failed to submit the form:', error);
-    errorPlaceholder.textContent = 'A network error occurred. Please try again.';
+    errorPlaceholder.textContent = 'A network error occurred. Please check your connection and try again.';
   } finally {
-    submitButton.textContent = 'Join the Beta!';
-    checkbox.checked = false;
-    submitButton.disabled = true;
+    if (window.location.pathname.endsWith('beta-signup.html')) {
+      resetButtonState();
+    }
   }
 });
